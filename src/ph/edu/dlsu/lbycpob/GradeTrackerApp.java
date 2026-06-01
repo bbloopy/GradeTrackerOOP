@@ -48,4 +48,33 @@ public class GradeTrackerApp {
 
         IO.println("\nData entry complete!");
     }
+
+    public void main() {
+        int choice;
+        do {
+            displayMenu();
+            choice = sc.nextInt();
+            sc.nextLine();
+
+            if (choice == 1) {
+                inputStudentData();
+            } else if (choice == 2) {
+                printer.printReport(repo);
+            } else if (choice == 3) {
+                printer.printClassStats(repo);
+            } else if (choice == 4) {
+                idVerifier.verifyID();
+            } else if (choice == 5) {
+                IO.println("Goodbye!");
+            } else {
+                IO.println("Invalid option. Please try again.");
+            }
+        } while (choice != 5);
+
+        sc.close();
+    }
+
+    public static void main(String[] args) {
+        new GradeTrackerApp().main();
+    }
 }
