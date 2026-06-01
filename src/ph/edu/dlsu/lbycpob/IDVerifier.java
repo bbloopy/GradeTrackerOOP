@@ -1,66 +1,116 @@
 package ph.edu.dlsu.lbycpob;
 
-import java.util.Scanner;
+// ============================================================
+// IDVerifier.java
+// RESPONSIBILITY: Validates ID numbers via dot-product algorithm
+// SRP: Self-contained verification logic — no grades, no I/O state
+// STATIC CONCEPT: The two core logic methods are static because
+//   they are pure functions — given the same ID string, they
+//   always return the same result, and they touch no instance fields.
+//   verifyID() is left as an instance method because it drives
+//   the interactive loop (I/O state, user prompt flow), and
+//   keeping it non-static leaves room to extend or override it.
+// ============================================================
 
 public class IDVerifier {
-    private GradeConstants C;
-    private Scanner sc = new Scanner(System.in);
 
-    public IDVerifier(GradeConstants C) {
-        this.C = C;
-    }
+    // No-arg constructor
+    // DECISION: Only one constructor needed since all GradeConstants fields
+    //           are public static final and require no instance storage.
+    //           A second constructor accepting GradeConstants caused ambiguity
+    //           with assertDoesNotThrow(IDVerifier::new) in the test suite.
 
+    // [VERIFY] Runs the interactive ID verification loop (instance method)
+    // [UNDERSTAND] do-while used because the ID prompt must appear at
+    // least once before asking whether to continue.
     public void verifyID() {
-        char again;
+        String continueInput;
+
         do {
             IO.print("Enter ID: ");
-            String id = sc.nextLine().trim();
+            String idNumber = IO.readln().trim();
 
-            String result = validateID(id);
-            IO.println(result);
+            // [TRACE] Static call — delegates to validateID() for the message
+            IO.println(validateID(idNumber));
 
-            String answer;
-            while (true) {
-                IO.print("Check another ID? (yes/y to continue or no/n to quit): ");
-                answer = sc.nextLine().trim().toLowerCase();
-                if (answer.equals("y") || answer.equals("yes")) {
-                    again = 'y';
-                    break;
-                } else if (answer.equals("n") || answer.equals("no")) {
-                    again = 'n';
-                    break;
-                } else {
-                    IO.println("Invalid response. Please try again.");
-                }
-            }
-        } while (again == 'y');
+            IO.print("Check another ID? (yes/y to continue): ");
+            continueInput = IO.readln().trim().toLowerCase();
+
+        } while (continueInput.equalsIgnoreCase("yes")
+                || continueInput.equalsIgnoreCase("y"));
+
+        IO.println("Exiting ID verification.");
     }
 
-    public String validateID(String id) {
-        if (id.length() != C.ID_LENGTH || !id.matches("\\d{" + C.ID_LENGTH + "}")) {
-            return "Invalid ID number. Dot product must be divisible by " + C.ID_DIVISOR + ".";
+    // [VERIFY] Returns true if ID passes all three format checks, false otherwise
+    // [STATIC] Pure predicate — same input always gives the same boolean result.
+    // [TRACE] Check 1: length must equal ID_LENGTH (8)
+    // [TRACE] Check 2: every character must be a digit
+    // [TRACE] Check 3: dot product must be divisible by ID_DIVISOR (11)
+    public static boolean isValidID(String idNumber) {
+        if (idNumber == null || idNumber.length() != GradeConstants.ID_LENGTH)
+            return false;
+
+        for (char c : idNumber.toCharArray()) {
+            if (!Character.isDigit(c)) return false;
         }
 
-        int dotProduct = calculateDotProduct(id);
-
-        if (dotProduct % C.ID_DIVISOR == 0 && (dotProduct / C.ID_DIVISOR) >= C.FACULTY_THRESHOLD) {
-            return "Valid faculty ID number.";
-        } else if (dotProduct % C.ID_DIVISOR == 0) {
-            return "Valid Student ID number.";
-        } else {
-            return "Invalid ID number. Dot product must be divisible by " + C.ID_DIVISOR + ".";
-        }
+        // [TRACE] calculateDotProduct(idNumber) % 11 == 0 → valid
+        return calculateDotProduct(idNumber) % GradeConstants.ID_DIVISOR == 0;
     }
 
-    public int calculateDotProduct(String id) {
-        if (id == null || id.length() != C.ID_LENGTH || !id.matches("\\d{" + C.ID_LENGTH + "}")) {
-            return 0;
+    // [VERIFY] Returns "faculty" or "student" — call ONLY after isValidID() is true
+    // [STATIC] Pure classifier — no side effects, no instance state.
+    // [TRACE] quotient = dotProduct / ID_DIVISOR
+    //         quotient >= FACULTY_THRESHOLD (16) → "faculty"; else → "student"
+    public static String getIDRole(String idNumber) {
+        int quotient = calculateDotProduct(idNumber) / GradeConstants.ID_DIVISOR;
+        return quotient >= GradeConstants.FACULTY_THRESHOLD ? "faculty" : "student";
+    }
+
+    // [VERIFY] Returns a human-readable result message for a given ID string
+    // [STATIC] Thin wrapper — delegates to isValidID() and getIDRole() so
+    //          the actual rules live in exactly one place each.
+    // [REFACTOR] one call to isValidID() covers all three checks;
+    //            one call to getIDRole() determines faculty vs student.
+    // [TRACE] Invalid ID  → returns specific reason message starting with "Invalid"
+    // [TRACE] Valid ID    → returns "Valid faculty ID number." or
+    //                       "Valid student ID number."
+    public static String validateID(String idNumber) {
+        // [VALIDATE] Length check — gives a specific message, not just "false"
+        if (idNumber == null || idNumber.length() != GradeConstants.ID_LENGTH)
+            return "Invalid ID number. Please enter "
+                    + GradeConstants.ID_LENGTH + " characters.";
+
+        // [VALIDATE] Digit check — specific message for non-digit input
+        for (char c : idNumber.toCharArray()) {
+            if (!Character.isDigit(c))
+                return "Invalid ID number. All characters must be digits.";
         }
-        int sum = 0;
-        for (int i = 0; i < C.ID_LENGTH; i++) {
-            int digit = id.charAt(i) - '0';
-            sum += digit * C.ID_WEIGHTS[i];
+
+        // [VALIDATE] Divisibility check — delegates to isValidID() for the math
+        // [TRACE] At this point length and digits are confirmed; isValidID()
+        //         re-runs those checks cheaply and then tests divisibility.
+        //         The small cost is worth it to keep a single source of truth.
+        if (!isValidID(idNumber))
+            return "Invalid ID number. Dot product must be divisible by "
+                    + GradeConstants.ID_DIVISOR + ".";
+
+        // [TRACE] All checks passed — delegate role decision to getIDRole()
+        return "Valid " + getIDRole(idNumber) + " ID number.";
+    }
+
+    // [COMPUTE] Dot product of ID digits against descending weights [8..1]
+    // [STATIC] Pure math function — no instance fields, no I/O.
+    // [TRACE] ID "11191031", weights [8,7,6,5,4,3,2,1]:
+    //         1×8 + 1×7 + 1×6 + 9×5 + 1×4 + 0×3 + 3×2 + 1×1 = 66
+    //         66 % 11 = 0 → valid; 66 / 11 = 6 → student (6 < 16)
+    private static int calculateDotProduct(String idNumber) {
+        int dotProduct = 0;
+        for (int i = 0; i < idNumber.length(); i++) {
+            dotProduct += Character.getNumericValue(idNumber.charAt(i))
+                    * GradeConstants.ID_WEIGHTS[i];
         }
-        return sum;
+        return dotProduct;
     }
 }
