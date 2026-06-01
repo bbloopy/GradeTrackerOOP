@@ -1,77 +1,82 @@
 package ph.edu.dlsu.lbycpob;
 
-import java.util.Scanner;
-
+// ============================================================
+// GradeTrackerApp.java
+// RESPONSIBILITY: Application entry point and menu controller
+// SRP: Orchestrates navigation between features — delegates all
+//      real work to the specialist classes
+// STATIC CONCEPT:
+//   (1) main(String[] args) MUST be static — the JVM calls it
+//       before any object is ever created, so it cannot belong
+//       to an instance.
+//   (2) repo, inputHandler, and idVerifier are instance fields
+//       because they hold state that belongs to one running app.
+//   (3) ReportPrinter methods are called as static:
+//           ReportPrinter.printReport(repo)
+//       since ReportPrinter has no instance state.
+// ============================================================
 public class GradeTrackerApp {
-    private IDVerifier idVerifier;
-    private StudentInputHandler inputHandler;
-    private ReportPrinter printer;
-    private StudentRepository repo;
-    private GradeConstants C;
-    private Scanner sc = new Scanner(System.in);
 
-    public GradeTrackerApp() {
-        C = new GradeConstants();
+    // [DECLARE] Instance fields — each running app gets its own copies
+    private StudentRepository repo = new StudentRepository();
+    private StudentInputHandler inputHandler = new StudentInputHandler();
+    private IDVerifier idVerifier = new IDVerifier();
 
-        GradeCalculator calculator = new GradeCalculator(C);
-
-        repo = new StudentRepository();
-        repo.setC(C);
-
-        inputHandler = new StudentInputHandler(calculator, C);
-        printer      = new ReportPrinter(C, calculator);
-        idVerifier   = new IDVerifier(C);
+    // [ENTRY] Standard Java entry point — must be static
+    // [UNDERSTAND] The JVM starts here. Because main() is static,
+    //              it has no "this" — so we create one GradeTrackerApp
+    //              instance and hand control to its instance method.
+    public void main() {
+        // [TRACE] Create one app object, then start the menu loop
+        displayMenu();
     }
 
-    public void displayMenu() {
-        IO.println("\n");
-        printer.printSeparatorLine();
-        IO.println("\t\t\t\tGRADE TRACKER MENU");
-        printer.printSeparatorLine();
-        IO.println("1. Enter Student Data");
-        IO.println("2. View Report");
-        IO.println("3. View Class Statistics");
-        IO.println("4. Verify ID");
-        IO.println("5. Exit");
-        printer.printSeparatorLine();
-        IO.print("Choose an option: ");
+    // [MENU] Main menu loop (instance method — uses repo, inputHandler, etc.)
+    // [UNDERSTAND] do-while used so the menu always appears at least
+    // once before checking if the user chose to exit.
+    void displayMenu() {
+        String choice;
+        do {
+            ReportPrinter.printSeparatorLine(); // [TRACE] Static call — no object needed
+            IO.println("\t\t\t\tGRADE TRACKER MENU");
+            ReportPrinter.printSeparatorLine();
+            IO.println("1. Enter Student Data");
+            IO.println("2. View Report");
+            IO.println("3. View Class Statistics");
+            IO.println("4. Verify ID");
+            IO.println("5. Exit");
+            ReportPrinter.printSeparatorLine();
+            IO.print("Choose an option: ");
+
+            choice = IO.readln().trim();
+
+            // [UNDERSTAND] Switch expression used instead of if-else because
+            // choice holds a small set of discrete string values. Each arm
+            // is a single method call — more readable than chained if-else.
+            switch (choice) {
+                case "1" -> inputStudentData();
+                case "2" -> ReportPrinter.printReport(repo);      // [TRACE] Static call
+                case "3" -> ReportPrinter.printClassStats(repo);  // [TRACE] Static call
+                case "4" -> idVerifier.verifyID();
+                case "5" -> IO.println("Goodbye!");
+                default  -> IO.println("Invalid option. Please try again.");
+            }
+        } while (!choice.equals("5"));
     }
 
-    public void inputStudentData() {
+    // [INPUT] Collects data for all students and stores them in the repo
+    // [UNDERSTAND] for loop used because studentCount is known upfront —
+    // the index and termination condition are visible on a single line.
+    private void inputStudentData() {
         int count = inputHandler.inputStudentCount();
         repo.setCount(0);
 
         for (int i = 0; i < count; i++) {
-            Student student = inputHandler.inputOneStudent(i);
+            Student student = inputHandler.inputOneStudent(i + 1);
             repo.addStudent(student);
         }
 
         IO.println("\nData entry complete!");
-    }
-
-    public void main() {
-        int choice;
-        do {
-            displayMenu();
-            choice = sc.nextInt();
-            sc.nextLine();
-
-            if (choice == 1) {
-                inputStudentData();
-            } else if (choice == 2) {
-                printer.printReport(repo);
-            } else if (choice == 3) {
-                printer.printClassStats(repo);
-            } else if (choice == 4) {
-                idVerifier.verifyID();
-            } else if (choice == 5) {
-                IO.println("Goodbye!");
-            } else {
-                IO.println("Invalid option. Please try again.");
-            }
-        } while (choice != 5);
-
-        sc.close();
     }
 
     public static void main(String[] args) {
