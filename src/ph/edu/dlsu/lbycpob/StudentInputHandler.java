@@ -39,4 +39,35 @@ public class StudentInputHandler {
         } while (val < C.MIN_SCORE || val > C.MAX_SCORE);
         return val;
     }
+
+    public double inputLabPerformance() {
+        double[] labModules = new double[C.NUM_MODULES];
+        IO.println("Input your " + C.NUM_MODULES + " Lab Module Scores:");
+        for (int j = 0; j < C.NUM_MODULES; j++) {
+            labModules[j] = inputComponentScore("  Module " + (j + 1) + ": ");
+        }
+        return calculator.computeAverage(labModules);
+    }
+
+    public Student inputOneStudent(int i) {
+        IO.println("\n--- Student " + (i + 1) + " ---");
+        sc.nextLine();
+
+        Student student = new Student();
+        student.setName(inputName(i));
+        student.setIdNumber("");
+
+        double lab           = inputLabPerformance();
+        double participation = inputComponentScore("Class Participation score: ");
+        double teacher       = inputComponentScore("Teacher's Evaluation score: ");
+        double exam          = inputComponentScore("Practical Exam score: ");
+        double project       = inputComponentScore("Project score: ");
+
+        double raw = calculator.computeRawGrade(lab, participation, teacher, exam, project);
+        student.setRawGrade(raw);
+        student.setNumericGrade(calculator.assignNumericGrade(raw));
+        student.setLetterRank(calculator.assignLetterRank(raw));
+
+        return student;
+    }
 }
